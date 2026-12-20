@@ -13,6 +13,7 @@ namespace ExamBicycle
         /// Главная точка входа для приложения.
         /// </summary>
         public static BikeModelDb context = new BikeModelDb();
+
         [STAThread]
         static void Main()
         {
@@ -24,18 +25,7 @@ namespace ExamBicycle
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-
-            // глобальная обработка непредвиденных ошибок, чтобы приложение не завершалось аварийно
-            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-            Application.ThreadException += Application_ThreadException;
-
             Application.Run(new RegistrationForm());
-        }
-
-        private static void Application_ThreadException(object sender, System.Threading.ThreadExceptionEventArgs e)
-        {
-            MessageBox.Show("Произошла непредвиденная ошибка: " + e.Exception.Message + "\nПовторите действие. Если ошибка повторяется, перезапустите приложение.",
-                "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

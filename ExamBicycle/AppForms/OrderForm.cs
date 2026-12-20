@@ -1,7 +1,6 @@
 ﻿using ExamBicycle.AppModels;
 using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -16,20 +15,10 @@ namespace ExamBicycle.AppForms
 
         private List<Order_Items> _items = new List<Order_Items>();
 
-        // Строка таблицы состава заказа для отображения
-        private class OrderItemRow
-        {
-            public string ProductDisplay { get; set; }
-            public string SizeDisplay { get; set; }
-            public int Количество { get; set; }
-            public int Цена_за_единицу { get; set; }
-            public int Sum { get; set; }
-            public Order_Items Item { get; set; }
-        }
-
         public OrderForm()
         {
             InitializeComponent();
+            this.FormClosing += OrderForm_FormClosing;
         }
 
         public OrderForm(Orders_import order, bool canEdit) : this()
@@ -57,23 +46,28 @@ namespace ExamBicycle.AppForms
         private void RefreshItems()
         {
             _items = Program.context.Order_Items
-                .Include(i => i.Products_import.Manufacter)
-                .Include(i => i.Sizes_import)
                 .Where(i => i.Заказ == _order.id)
                 .OrderBy(i => i.id)
                 .ToList();
 
-            ItemsDataGridView.DataSource = _items.Select(i => new OrderItemRow
-            {
-                ProductDisplay = i.Products_import.Manufacter.manufacture_name + " | " + i.Products_import.Наименование_товара,
-                SizeDisplay = i.Sizes_import.Размер_рамы.ToString(),
-                Количество = i.Количество,
-                Цена_за_единицу = i.Цена_за_единицу,
-                Sum = i.Количество * i.Цена_за_единицу,
-                Item = i
-            }).ToList();
+            ItemsDataGridView.Rows.Clear();
+            int total = 0;
 
-            TotalLabel.Text = "Итого: " + _items.Sum(i => i.Количество * i.Цена_за_единицу).ToString("N0") + " ₽";
+            foreach (Order_Items item in _items)
+            {
+                int sum = item.Количество * item.Цена_за_единицу;
+
+                ItemsDataGridView.Rows.Add(
+                    item.Products_import.Manufacter.manufacture_name + " | " + item.Products_import.Наименование_товара,
+                    item.Sizes_import.Размер_рамы,
+                    item.Количество,
+                    item.Цена_за_единицу,
+                    sum);
+
+                total += sum;
+            }
+
+            TotalLabel.Text = "Итого: " + total.ToString("N0") + " ₽";
         }
 
         private void DeleteItemBtn_Click(object sender, EventArgs e)
@@ -81,13 +75,13 @@ namespace ExamBicycle.AppForms
             if (!_canEdit)
                 return;
 
-            Order_Items item = ItemsDataGridView.CurrentRow == null ? null : ((OrderItemRow)ItemsDataGridView.CurrentRow.DataBoundItem).Item;
-
-            if (item == null)
+            if (ItemsDataGridView.CurrentRow == null)
             {
                 MessageBox.Show("Выберите позицию в таблице, которую нужно удалить.", "Предупреждение", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+
+            Order_Items item = _items[ItemsDataGridView.CurrentRow.Index];
 
             if (_items.Count <= 1)
             {
@@ -126,8 +120,7 @@ namespace ExamBicycle.AppForms
             }
             catch (Exception ex)
             {
-                RevertChanges();
-                MessageBox.Show("Не удалось удалить позицию заказа: " + ex.Message + "\nПовторите попытку.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Не удалось удалить позицию заказа: " + ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -157,8 +150,7 @@ namespace ExamBicycle.AppForms
                 }
                 catch (Exception ex)
                 {
-                    RevertChanges();
-                    MessageBox.Show("Не удалось сохранить изменения: " + ex.Message + "\nПовторите попытку.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show("Не удалось сохранить изменения: " + ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
             }
@@ -168,20 +160,16 @@ namespace ExamBicycle.AppForms
             this.Close();
         }
 
-        // Отменяет несохранённые изменения в контексте, если сохранить в базу не удалось
-        private void RevertChanges()
+        // Если форму закрыли без сохранения — отменяем несохранённые изменения
+        private void OrderForm_FormClosing(object sender, FormClosingEventArgs e)
         {
+            if (DialogResult == DialogResult.OK)
+                return;
+
             foreach (var entry in Program.context.ChangeTracker.Entries().ToList())
             {
-                if (entry.State == EntityState.Added)
-                    entry.State = EntityState.Detached;
-                else if (entry.State == EntityState.Modified)
-                {
-                    entry.CurrentValues.SetValues(entry.OriginalValues);
-                    entry.State = EntityState.Unchanged;
-                }
-                else if (entry.State == EntityState.Deleted)
-                    entry.State = EntityState.Unchanged;
+                if (entry.State != System.Data.Entity.EntityState.Detached)
+                    entry.Reload();
             }
         }
 

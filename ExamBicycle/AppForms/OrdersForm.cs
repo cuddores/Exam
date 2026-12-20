@@ -1,7 +1,6 @@
 ﻿using ExamBicycle.AppModels;
 using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -11,15 +10,7 @@ namespace ExamBicycle.AppForms
     {
         private Users_import _currentUser;
 
-        // Строка таблицы заказов для отображения
-        private class OrderRow
-        {
-            public int id { get; set; }
-            public string DateDisplay { get; set; }
-            public string ClientFio { get; set; }
-            public int TotalSum { get; set; }
-            public Orders_import Order { get; set; }
-        }
+        private List<Orders_import> _orders = new List<Orders_import>();
 
         public OrdersForm()
         {
@@ -41,21 +32,20 @@ namespace ExamBicycle.AppForms
 
         private void RefreshOrders()
         {
-            List<Orders_import> orders = Program.context.Orders_import
-                .Include(o => o.Users_import)
-                .Include(o => o.Order_Items)
+            _orders = Program.context.Orders_import
                 .OrderByDescending(o => o.Дата_заказа)
                 .ThenByDescending(o => o.id)
                 .ToList();
 
-            OrdersDataGridView.DataSource = orders.Select(o => new OrderRow
+            OrdersDataGridView.Rows.Clear();
+
+            foreach (Orders_import order in _orders)
             {
-                id = o.id,
-                DateDisplay = o.Дата_заказа.ToString("dd.MM.yyyy"),
-                ClientFio = o.Users_import.Фамилия + " " + o.Users_import.Имя + " " + o.Users_import.Отчество,
-                TotalSum = o.Order_Items.Sum(i => i.Количество * i.Цена_за_единицу),
-                Order = o
-            }).ToList();
+                int total = order.Order_Items.Sum(i => i.Количество * i.Цена_за_единицу);
+                string fio = order.Users_import.Фамилия + " " + order.Users_import.Имя + " " + order.Users_import.Отчество;
+
+                OrdersDataGridView.Rows.Add(order.id, order.Дата_заказа.ToString("dd.MM.yyyy"), fio, total);
+            }
         }
 
         private Orders_import GetSelectedOrder()
@@ -63,7 +53,7 @@ namespace ExamBicycle.AppForms
             if (OrdersDataGridView.CurrentRow == null)
                 return null;
 
-            return ((OrderRow)OrdersDataGridView.CurrentRow.DataBoundItem).Order;
+            return _orders[OrdersDataGridView.CurrentRow.Index];
         }
 
         private void AddOrderBtn_Click(object sender, EventArgs e)
@@ -89,7 +79,7 @@ namespace ExamBicycle.AppForms
                 return;
             }
 
-            using (OrderForm orderForm = new OrderForm(order, _currentUser.Roles.name == "Администратор"))
+            using (OrderForm orderForm = new OrderForm(order, _currentUser.Роль == 1))
             {
                 orderForm.ShowDialog(this);
             }
@@ -156,30 +146,12 @@ namespace ExamBicycle.AppForms
             }
             catch (Exception ex)
             {
-                RevertChanges();
-                MessageBox.Show("Не удалось удалить заказ: " + ex.Message + "\nПовторите попытку.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Не удалось удалить заказ: " + ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
             RefreshOrders();
             MessageBox.Show("Заказ №" + orderId + " удалён. Товары возвращены в наличие.", "Информация", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-
-        // Отменяет несохранённые изменения в контексте, если сохранить в базу не удалось
-        private void RevertChanges()
-        {
-            foreach (var entry in Program.context.ChangeTracker.Entries().ToList())
-            {
-                if (entry.State == EntityState.Added)
-                    entry.State = EntityState.Detached;
-                else if (entry.State == EntityState.Modified)
-                {
-                    entry.CurrentValues.SetValues(entry.OriginalValues);
-                    entry.State = EntityState.Unchanged;
-                }
-                else if (entry.State == EntityState.Deleted)
-                    entry.State = EntityState.Unchanged;
-            }
         }
 
         private void BackBtn_Click(object sender, EventArgs e)

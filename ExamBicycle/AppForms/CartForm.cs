@@ -1,7 +1,6 @@
 ﻿using ExamBicycle.AppModels;
 using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -12,27 +11,26 @@ namespace ExamBicycle.AppForms
         private Users_import _currentUser;
 
         // Ссылка на корзину главной формы
-        private List<CartItem> _cartItems;
+        private List<Order_Items> _items;
 
         public CartForm()
         {
             InitializeComponent();
         }
 
-        public CartForm(Users_import user, List<CartItem> cartItems) : this()
+        public CartForm(Users_import user, List<Order_Items> items) : this()
         {
             _currentUser = user;
-            _cartItems = cartItems;
+            _items = items;
         }
 
         private void CartForm_Load(object sender, EventArgs e)
         {
-            if (_currentUser == null || _cartItems == null)
+            if (_currentUser == null || _items == null)
                 return;
 
-            // клиента выбирает только менеджер или администратор
-            string role = _currentUser.Roles.name;
-            bool canChooseClient = role == "Администратор" || role == "Менеджер";
+            // клиента выбирает только менеджер (2) или администратор (1)
+            bool canChooseClient = _currentUser.Роль == 1 || _currentUser.Роль == 2;
 
             ClientLabel.Visible = canChooseClient;
             ClientComboBox.Visible = canChooseClient;
@@ -66,36 +64,49 @@ namespace ExamBicycle.AppForms
 
         private void RefreshCart()
         {
-            CartDataGridView.DataSource = null;
-            CartDataGridView.DataSource = _cartItems.ToList();
+            CartDataGridView.Rows.Clear();
+            int total = 0;
 
-            int total = _cartItems.Sum(i => i.Sum);
+            foreach (Order_Items item in _items)
+            {
+                int sum = item.Количество * item.Цена_за_единицу;
+
+                CartDataGridView.Rows.Add(
+                    item.Products_import.Manufacter.manufacture_name + " | " + item.Products_import.Наименование_товара,
+                    item.Sizes_import.Размер_рамы,
+                    item.Количество,
+                    item.Цена_за_единицу,
+                    sum);
+
+                total += sum;
+            }
+
             TotalLabel.Text = "Итого: " + total.ToString("N0") + " ₽";
         }
 
-        private CartItem GetSelectedItem()
+        private Order_Items GetSelectedItem()
         {
             if (CartDataGridView.CurrentRow == null)
                 return null;
 
-            return CartDataGridView.CurrentRow.DataBoundItem as CartItem;
+            return _items[CartDataGridView.CurrentRow.Index];
         }
 
         private void CartDataGridView_SelectionChanged(object sender, EventArgs e)
         {
-            CartItem item = GetSelectedItem();
+            Order_Items item = GetSelectedItem();
 
             if (item == null)
                 return;
 
-            int available = GetAvailable(item.Product.id, item.Size.id);
+            int available = GetAvailable(item.Товар, item.Размер_рамы);
 
             if (available < 1)
                 available = 1;
 
             QuantityNumericUpDown.Maximum = available;
 
-            decimal value = item.Quantity;
+            decimal value = item.Количество;
 
             if (value > QuantityNumericUpDown.Maximum)
                 value = QuantityNumericUpDown.Maximum;
@@ -108,7 +119,7 @@ namespace ExamBicycle.AppForms
 
         private void ChangeQuantityBtn_Click(object sender, EventArgs e)
         {
-            CartItem item = GetSelectedItem();
+            Order_Items item = GetSelectedItem();
 
             if (item == null)
             {
@@ -117,22 +128,22 @@ namespace ExamBicycle.AppForms
             }
 
             int newQuantity = (int)QuantityNumericUpDown.Value;
-            int available = GetAvailable(item.Product.id, item.Size.id);
+            int available = GetAvailable(item.Товар, item.Размер_рамы);
 
             if (newQuantity > available)
             {
-                MessageBox.Show("Товара «" + item.Product.Наименование_товара + "» размера " + item.Size.Размер_рамы + " доступно для заказа " + available + " шт. Укажите количество не больше " + available + ".",
+                MessageBox.Show("Товара «" + item.Products_import.Наименование_товара + "» размера " + item.Sizes_import.Размер_рамы + " доступно для заказа " + available + " шт. Укажите количество не больше " + available + ".",
                     "Предупреждение", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            item.Quantity = newQuantity;
+            item.Количество = newQuantity;
             RefreshCart();
         }
 
         private void RemoveItemBtn_Click(object sender, EventArgs e)
         {
-            CartItem item = GetSelectedItem();
+            Order_Items item = GetSelectedItem();
 
             if (item == null)
             {
@@ -140,28 +151,27 @@ namespace ExamBicycle.AppForms
                 return;
             }
 
-            DialogResult result = MessageBox.Show("Удалить из корзины товар «" + item.Product.Наименование_товара + "» размера " + item.Size.Размер_рамы + "?",
+            DialogResult result = MessageBox.Show("Удалить из корзины товар «" + item.Products_import.Наименование_товара + "» размера " + item.Sizes_import.Размер_рамы + "?",
                 "Подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 
             if (result != DialogResult.Yes)
                 return;
 
-            _cartItems.Remove(item);
+            _items.Remove(item);
             RefreshCart();
         }
 
         private void ConfirmOrderBtn_Click(object sender, EventArgs e)
         {
-            if (_cartItems.Count == 0)
+            if (_items.Count == 0)
             {
                 MessageBox.Show("Корзина пуста. Добавьте товары из каталога, чтобы оформить заказ.", "Предупреждение", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            string role = _currentUser.Roles.name;
             int clientId = _currentUser.id;
 
-            if (role == "Администратор" || role == "Менеджер")
+            if (_currentUser.Роль == 1 || _currentUser.Роль == 2)
             {
                 if (ClientComboBox.SelectedValue == null)
                 {
@@ -173,13 +183,13 @@ namespace ExamBicycle.AppForms
             }
 
             // проверяем, что товара достаточно на складе
-            foreach (CartItem item in _cartItems)
+            foreach (Order_Items item in _items)
             {
-                int available = GetAvailable(item.Product.id, item.Size.id);
+                int available = GetAvailable(item.Товар, item.Размер_рамы);
 
-                if (item.Quantity > available)
+                if (item.Количество > available)
                 {
-                    MessageBox.Show("Товара «" + item.Product.Наименование_товара + "» размера " + item.Size.Размер_рамы + " доступно только " + available + " шт., а в заказе указано " + item.Quantity + " шт. Измените количество или удалите позицию.",
+                    MessageBox.Show("Товара «" + item.Products_import.Наименование_товара + "» размера " + item.Sizes_import.Размер_рамы + " доступно только " + available + " шт., а в заказе указано " + item.Количество + " шт. Измените количество или удалите позицию.",
                         "Предупреждение", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
@@ -198,22 +208,17 @@ namespace ExamBicycle.AppForms
                 order.Пользователь = clientId;
                 Program.context.Orders_import.Add(order);
 
-                foreach (CartItem cartItem in _cartItems)
+                foreach (Order_Items item in _items)
                 {
-                    Order_Items orderItem = new Order_Items();
-                    orderItem.id = itemId;
-                    orderItem.Заказ = orderId;
-                    orderItem.Товар = cartItem.Product.id;
-                    orderItem.Размер_рамы = cartItem.Size.id;
-                    orderItem.Количество = cartItem.Quantity;
-                    orderItem.Цена_за_единицу = cartItem.Price;
-                    Program.context.Order_Items.Add(orderItem);
+                    item.id = itemId;
+                    item.Заказ = orderId;
+                    Program.context.Order_Items.Add(item);
 
                     // списываем товар с наличия
                     Stock_Items_import stock = Program.context.Stock_Items_import
-                        .FirstOrDefault(s => s.Наименование_товара == cartItem.Product.id && s.Размер_рамы == cartItem.Size.id);
+                        .FirstOrDefault(s => s.Наименование_товара == item.Товар && s.Размер_рамы == item.Размер_рамы);
                     if (stock != null)
-                        stock.Количество_доступное_для_заказа -= cartItem.Quantity;
+                        stock.Количество_доступное_для_заказа -= item.Количество;
 
                     itemId++;
                 }
@@ -222,36 +227,17 @@ namespace ExamBicycle.AppForms
             }
             catch (Exception ex)
             {
-                RevertChanges();
-                MessageBox.Show("Не удалось оформить заказ: " + ex.Message + "\nПроверьте соединение с базой данных и повторите попытку.",
-                    "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Не удалось оформить заказ: " + ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            _cartItems.Clear();
+            _items.Clear();
 
             MessageBox.Show("Заказ №" + orderId + " успешно оформлен. Дата заказа: " + DateTime.Today.ToString("dd.MM.yyyy") + ".",
                 "Информация", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
             this.DialogResult = DialogResult.OK;
             this.Close();
-        }
-
-        // Отменяет несохранённые изменения в контексте, если сохранить в базу не удалось
-        private void RevertChanges()
-        {
-            foreach (var entry in Program.context.ChangeTracker.Entries().ToList())
-            {
-                if (entry.State == EntityState.Added)
-                    entry.State = EntityState.Detached;
-                else if (entry.State == EntityState.Modified)
-                {
-                    entry.CurrentValues.SetValues(entry.OriginalValues);
-                    entry.State = EntityState.Unchanged;
-                }
-                else if (entry.State == EntityState.Deleted)
-                    entry.State = EntityState.Unchanged;
-            }
         }
 
         private void BackBtn_Click(object sender, EventArgs e)

@@ -19,7 +19,7 @@ namespace ExamBicycle.AppForms
         private Users_import _currentUser;
 
         // Товары, выбранные в корзину до оформления заказа
-        private List<CartItem> _cart = new List<CartItem>();
+        private List<Order_Items> _orderList = new List<Order_Items>();
 
         // Режим выбора товаров для нового заказа (открывается из списка заказов)
         private bool _orderSelectionMode;
@@ -40,16 +40,6 @@ namespace ExamBicycle.AppForms
             BikeUserControl card = new BikeUserControl(product);
             card.ProductClicked += Card_ProductClicked;
             return card;
-        }
-
-        private void ShowProducts()
-        {
-            List<Products_import> products = Program.context.Products_import.OrderBy(p => p.Наименование_товара).ToList();
-
-            foreach (Products_import prod in products)
-            {
-                CatalogFlowLayout.Controls.Add(CreateProductCard(prod));
-            }
         }
 
         private void ShowUserName()
@@ -78,9 +68,8 @@ namespace ExamBicycle.AppForms
                 // корзина доступна всем авторизованным пользователям
                 BinBtn.Visible = true;
 
-                // список заказов доступен только менеджеру и администратору
-                string role = _currentUser.Roles.name;
-                OrdersBtn.Visible = (role == "Администратор" || role == "Менеджер") && !_orderSelectionMode;
+                // список заказов доступен только менеджеру (2) и администратору (1)
+                OrdersBtn.Visible = (_currentUser.Роль == 1 || _currentUser.Роль == 2) && !_orderSelectionMode;
             }
             else
             {
@@ -181,29 +170,32 @@ namespace ExamBicycle.AppForms
             Stock_Items_import stock = Program.context.Stock_Items_import
                 .FirstOrDefault(s => s.Наименование_товара == product.id && s.Размер_рамы == size.id);
             int available = stock == null ? 0 : stock.Количество_доступное_для_заказа;
-            CartItem existing = _cart.FirstOrDefault(i => i.Product.id == product.id && i.Size.id == size.id);
+
+            Order_Items existing = _orderList.FirstOrDefault(i => i.Товар == product.id && i.Размер_рамы == size.id);
 
             if (existing != null)
             {
                 // если такая позиция уже в корзине, увеличиваем количество
-                if (existing.Quantity + quantity > available)
+                if (existing.Количество + quantity > available)
                 {
-                    MessageBox.Show("В корзине уже " + existing.Quantity + " шт. товара «" + product.Наименование_товара + "» размера " + size.Размер_рамы +
+                    MessageBox.Show("В корзине уже " + existing.Количество + " шт. товара «" + product.Наименование_товара + "» размера " + size.Размер_рамы +
                         ", а доступно для заказа " + available + " шт. Уменьшите количество или измените его в корзине.",
                         "Предупреждение", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                existing.Quantity += quantity;
+                existing.Количество += quantity;
             }
             else
             {
-                CartItem item = new CartItem();
-                item.Product = product;
-                item.Size = size;
-                item.Quantity = quantity;
-                item.Price = (int)GetPrice(product);
-                _cart.Add(item);
+                Order_Items item = new Order_Items();
+                item.Товар = product.id;
+                item.Размер_рамы = size.id;
+                item.Количество = quantity;
+                item.Цена_за_единицу = (int)GetPrice(product);
+                item.Products_import = product;
+                item.Sizes_import = size;
+                _orderList.Add(item);
             }
 
             MessageBox.Show("Товар «" + product.Наименование_товара + "» (размер " + size.Размер_рамы + ") в количестве " + quantity + " шт. добавлен в корзину.",
@@ -219,14 +211,14 @@ namespace ExamBicycle.AppForms
                 return;
             }
 
-            if (_cart.Count == 0)
+            if (_orderList.Count == 0)
             {
                 MessageBox.Show("Корзина пуста. Нажмите на товар в каталоге, выберите размер рамы и количество, затем нажмите «Добавить в заказ».",
                     "Предупреждение", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            using (CartForm cartForm = new CartForm(_currentUser, _cart))
+            using (CartForm cartForm = new CartForm(_currentUser, _orderList))
             {
                 if (cartForm.ShowDialog(this) == DialogResult.OK)
                 {
@@ -247,9 +239,7 @@ namespace ExamBicycle.AppForms
 
         private void OrdersBtn_Click(object sender, EventArgs e)
         {
-            string role = _currentUser == null ? "" : _currentUser.Roles.name;
-
-            if (role != "Администратор" && role != "Менеджер")
+            if (_currentUser == null || (_currentUser.Роль != 1 && _currentUser.Роль != 2))
             {
                 MessageBox.Show("Просмотр и управление заказами доступны только менеджеру и администратору.",
                     "Предупреждение", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -268,33 +258,6 @@ namespace ExamBicycle.AppForms
         private void BackBtn_Click(object sender, EventArgs e)
         {
             this.Close();
-        }
-    }
-
-    // Позиция корзины до оформления заказа
-    public class CartItem
-    {
-        public Products_import Product { get; set; }
-
-        public Sizes_import Size { get; set; }
-
-        public int Quantity { get; set; }
-
-        public int Price { get; set; }
-
-        public string ProductDisplay
-        {
-            get { return Product.Manufacter.manufacture_name + " | " + Product.Наименование_товара; }
-        }
-
-        public string SizeDisplay
-        {
-            get { return Size.Размер_рамы.ToString(); }
-        }
-
-        public int Sum
-        {
-            get { return Quantity * Price; }
         }
     }
 }

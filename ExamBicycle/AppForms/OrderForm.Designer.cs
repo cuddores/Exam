@@ -136,7 +136,7 @@
             // ProductColumn
             // 
             this.ProductColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
-            this.ProductColumn.DataPropertyName = "ProductDisplay";
+            this.ProductColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             this.ProductColumn.FillWeight = 50F;
             this.ProductColumn.HeaderText = "Товар";
             this.ProductColumn.MinimumWidth = 150;
@@ -146,7 +146,7 @@
             // SizeColumn
             // 
             this.SizeColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.None;
-            this.SizeColumn.DataPropertyName = "SizeDisplay";
+            this.SizeColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             this.SizeColumn.HeaderText = "Размер рамы";
             this.SizeColumn.Name = "SizeColumn";
             this.SizeColumn.ReadOnly = true;
@@ -155,7 +155,7 @@
             // QuantityColumn
             // 
             this.QuantityColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.None;
-            this.QuantityColumn.DataPropertyName = "Количество";
+            this.QuantityColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             this.QuantityColumn.HeaderText = "Количество";
             this.QuantityColumn.Name = "QuantityColumn";
             this.QuantityColumn.ReadOnly = true;
@@ -164,7 +164,7 @@
             // PriceColumn
             // 
             this.PriceColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.None;
-            this.PriceColumn.DataPropertyName = "Цена_за_единицу";
+            this.PriceColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             priceCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
             priceCellStyle.Format = "N0";
             this.PriceColumn.DefaultCellStyle = priceCellStyle;
@@ -176,7 +176,7 @@
             // SumColumn
             // 
             this.SumColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.None;
-            this.SumColumn.DataPropertyName = "Sum";
+            this.SumColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             sumCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
             sumCellStyle.Format = "N0";
             this.SumColumn.DefaultCellStyle = sumCellStyle;

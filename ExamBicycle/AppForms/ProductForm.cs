@@ -1,7 +1,6 @@
 ﻿using ExamBicycle.AppModels;
 using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -64,7 +63,6 @@ namespace ExamBicycle.AppForms
 
             // все размеры рамы данной модели, которые есть в таблице наличия
             List<Stock_Items_import> stocks = Program.context.Stock_Items_import
-                .Include(s => s.Sizes_import)
                 .Where(s => s.Наименование_товара == _product.id)
                 .OrderBy(s => s.Sizes_import.Размер_рамы)
                 .ToList();

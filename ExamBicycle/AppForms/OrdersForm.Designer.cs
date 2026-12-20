@@ -100,7 +100,7 @@
             // IdColumn
             // 
             this.IdColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.None;
-            this.IdColumn.DataPropertyName = "id";
+            this.IdColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             this.IdColumn.HeaderText = "№";
             this.IdColumn.Name = "IdColumn";
             this.IdColumn.ReadOnly = true;
@@ -109,7 +109,7 @@
             // DateColumn
             // 
             this.DateColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.None;
-            this.DateColumn.DataPropertyName = "DateDisplay";
+            this.DateColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             this.DateColumn.HeaderText = "Дата заказа";
             this.DateColumn.Name = "DateColumn";
             this.DateColumn.ReadOnly = true;
@@ -118,7 +118,7 @@
             // ClientColumn
             // 
             this.ClientColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
-            this.ClientColumn.DataPropertyName = "ClientFio";
+            this.ClientColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             this.ClientColumn.FillWeight = 60F;
             this.ClientColumn.HeaderText = "Клиент";
             this.ClientColumn.MinimumWidth = 200;
@@ -128,7 +128,7 @@
             // TotalColumn
             // 
             this.TotalColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.None;
-            this.TotalColumn.DataPropertyName = "TotalSum";
+            this.TotalColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             totalCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
             totalCellStyle.Format = "N0";
             this.TotalColumn.DefaultCellStyle = totalCellStyle;
